@@ -11,6 +11,14 @@
           "custom": "mdi:tune"
         }
       }
+    },
+    "switch": {
+      "plugin": {
+        "default": "mdi:puzzle-outline",
+        "state": {
+          "on": "mdi:puzzle"
+        }
+      }
     }
   }
 }

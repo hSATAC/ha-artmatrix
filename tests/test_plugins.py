@@ -52,6 +52,49 @@ async def test_options_list(hass, board, aioclient_mock):
     assert aioclient_mock.call_count == 2
 
 
+async def test_plugin_labels_group_within_controls(hass, board, aioclient_mock):
+    aioclient_mock.get(BASE + "/plugins.json", json=INVENTORY)
+    await choose(hass, board, ["stars", "ocean", "3d_pipes"])
+    controls = [
+        item.original_name
+        for item in er.async_entries_for_config_entry(
+            er.async_get(hass), board.entry_id
+        )
+        if item.entity_category is None
+    ]
+    assert sorted(controls) == [
+        "Ambient LEDs",
+        "Brightness preset",
+        "Display",
+        "Plugin · 3d_pipes",
+        "Plugin · Ocean",
+        "Plugin · Star Field",
+    ]
+
+
+async def test_plugin_label_upgrade_preserves_ids_and_names(
+    hass, board, aioclient_mock
+):
+    registry = er.async_get(hass)
+    old = registry.async_get_or_create(
+        "switch",
+        "artmatrix",
+        f"{board.entry_id}_plugin_ocean",
+        config_entry=board,
+        suggested_object_id="art_matrix_ocean_in_rotation",
+        original_name="Ocean in rotation",
+        has_entity_name=True,
+    )
+    aioclient_mock.get(BASE + "/plugins.json", json=INVENTORY)
+    await choose(hass, board, ["ocean"])
+    assert entity_id(hass, board, "plugin_ocean") == old.entity_id
+    assert registry.async_get(old.entity_id).original_name == "Plugin · Ocean"
+    registry.async_update_entity(old.entity_id, name="Waves")
+    await choose(hass, board, ["ocean", "stars"])
+    assert registry.async_get(old.entity_id).name == "Waves"
+    assert all(method == "GET" for method, *_ in aioclient_mock.mock_calls)
+
+
 async def test_selection_is_local_and_cleans_registry(hass, selected, aioclient_mock):
     assert plugin_states(hass, selected) == {"stars": "on", "ocean": "off"}
     ocean = entity_id(hass, selected, "plugin_ocean")

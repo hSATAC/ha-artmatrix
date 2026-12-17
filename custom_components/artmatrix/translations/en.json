@@ -50,7 +50,7 @@
         "name": "Ambient LEDs"
       },
       "plugin": {
-        "name": "{plugin} in rotation"
+        "name": "Plugin · {plugin}"
       }
     },
     "button": {
