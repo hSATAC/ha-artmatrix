@@ -72,7 +72,7 @@ Use the Display `light`, Brightness preset `select` and Ambient LEDs `switch` fo
 
 ## 7. Proposed delivery sequence
 
-1. **Read path.** Pin dependencies for [both test environments](docs/distribution.md#compatibility-proposal). Write failing tests from sanitized fixtures for parsing, malformed responses, timeouts, retries and recovery. Implement the async client and coordinator.
+1. **Read path.** Pin dependencies for the [test matrix](docs/distribution.md#compatibility-matrix). Write failing tests from sanitized fixtures for parsing, malformed responses, timeouts, retries and recovery. Implement the async client and coordinator.
 2. **Registration.** Test multiple devices, duplicates, reconfiguration, reload, unload, redaction and English/Traditional Chinese translations.
 3. **Controls.** Mock the five fixed entities and selected plugin switches per board. Verify that opting in or out never changes rotation. Test interval conversions, missing plugins and failed imports. Cover external edits, slider and preset synchronization, brightness restore and rounding, off during a slider burst, ambient independence, missing fields and redundant writes. Test restart after a pending save, duplicate presses, 409, timeout and recovery without replay. Assert that setup, polling and diagnostics never write. Limit traffic to the seven routes in section 4. Verify physical controls, reboot and polling impact only with separate permission.
 4. **Distribution.** Run Ruff, type checks, pytest, Hassfest and HACS validation. Test clean installs and upgrades in a disposable HA instance. Obtain explicit approval before publishing or submitting anything.

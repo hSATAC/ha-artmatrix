@@ -30,7 +30,7 @@ uv pip check
 )
 ```
 
-The [test matrix](distribution.md#compatibility-proposal) uses mutually exclusive dependency groups. Pytest loads HA's import aliases early so the same command works with both fixture providers. When updating versions, edit `pyproject.toml`, run `uv lock` and rerun all three groups.
+The [test matrix](distribution.md#compatibility-matrix) uses mutually exclusive dependency groups. Pytest loads HA's import aliases early so the same command works with both fixture providers. When updating versions, edit `pyproject.toml`, run `uv lock` and rerun all three groups.
 
 ## Validate the repository
 
@@ -62,14 +62,16 @@ The [full HACS Action](https://github.com/hacs/integration/blob/79c9f2a436a03dc3
 - The rotation input accepts 1 to 86,400 whole seconds. The upper bound is a UI choice. Stock firmware converts the displayed interval to whole minutes or hours after boot. For example, an interval stored as 90 seconds can be reported as 60 seconds after a restart. Polling never writes the reported value back.
 - Choosing or removing plugin switches changes HA only. Before a membership write, the integration checks installation and current membership. Failed imports trigger a fresh read. Uninstalled plugins stay unavailable until reinstalled or deselected.
 
-## Local results on 2026-12-17
+## Verification for 0.1.0
 
-All 91 tests passed in each of the three HA environments on both macOS arm64 and Linux amd64. Linux ran in a local Python 3.14.8 container. On HA 2026.11.0 and 2026.12.2, HA and `backoff` emitted five deprecation warnings per run. Dependency checks, Ruff, strict mypy and actionlint passed.
+**Simulated HTTP.** All 123 tests passed locally in each of the three Home Assistant environments on 2026-12-17. HA 2026.11.0 and 2026.12.2 emitted five upstream deprecation warnings per run from Home Assistant and `backoff`. Dependency checks, Ruff, strict mypy and actionlint passed.
 
-Hassfest detected one integration with no errors or warnings. All five local HACS file checks passed. A deliberately invalid checkout failed all five checks. Hosted Actions and hardware writes were outside this run.
+**Distribution.** Hassfest detected one integration with no errors or warnings. All five local HACS file checks passed. The [CI](https://github.com/hSATAC/ha-artmatrix/actions/workflows/ci.yml) and [Validate](https://github.com/hSATAC/ha-artmatrix/actions/workflows/validate.yml) workflows record the hosted results per commit.
+
+**Hardware.** [Read-only checks](stock-protocol.md) on one board running stock firmware v1.0.0 confirmed the settings and plugin inventory formats. During development, the owner exercised display on/off and brightness, Ambient LEDs, the rotation interval and optional plugin switches in Home Assistant. Short connection failures prompted the polling retry tests. These observations do not establish long-term reliability. Restart behavior was tested with simulated responses only.
 
 ## Boundaries
 
-[Source inspection and the earlier read-only device checks](stock-protocol.md) establish the wire format. The local tests check the integration's requests, state transitions and error handling. They cannot establish optical brightness, storage durability, reboot timing, rendering performance or network reachability from a particular HA installation. Verify these separately with the device owner's approval before release.
+The local tests check the integration's requests, state transitions and error handling. They cannot establish optical brightness, storage durability, reboot timing, rendering performance or reachability on another network. Obtain permission from the device owner before any hardware writes or restarts.
 
 Follow the [release checklist](distribution.md) before tagging a version or applying for catalog inclusion.

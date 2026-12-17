@@ -6,11 +6,11 @@ Control a [Pimoroni Art Matrix](https://shop.pimoroni.com/products/artmatrix) ru
 
 [![Install Pimoroni Art Matrix via HACS or Home Assistant Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=hSATAC&repository=ha-artmatrix&category=integration)
 
-[Installation instructions](#install-the-development-version) · [Controls](#controls) · [Brightness shortcuts](#brightness-shortcuts) · [Troubleshooting](#understanding-activity)
+[Installation](#installation) · [Controls](#controls) · [Brightness shortcuts](#brightness-shortcuts) · [Troubleshooting](#troubleshooting) · [Changelog](CHANGELOG.md)
 
 <!-- ha-marketplace:exclude-end -->
 
-**Development status** — Tested with simulated HTTP responses on Home Assistant 2026.10.4, 2026.11.0 and 2026.12.2. Read-only checks on one board running firmware v1.0.0 confirmed the settings and inventory formats. Physical control tests and release validation are pending.
+**Compatibility** — Home Assistant 2026.10.4 or newer. The integration reads the settings page on stock firmware v1.0.0. Other firmware versions may change that page. The interface is available in English and Traditional Chinese.
 
 ## Screenshots
 
@@ -55,23 +55,38 @@ features:
 
 Automations can call `select.select_option` with one of the four keys above. To set a custom level, use `light.turn_on` with `brightness_pct` on Display.
 
-## Install the development version
+## Installation
 
-The minimum tested Home Assistant version is 2026.10.4. Until the first release, installing from GitHub follows the latest commit on `main`. Use a test instance while physical control tests are pending.
+Connect the Art Matrix to Wi-Fi and confirm that Home Assistant can reach its settings page. Choose one installation method.
 
-- **Home Assistant 2026.11 and newer** — Open **Settings → Marketplace → Add from link** and enter `https://github.com/hSATAC/ha-artmatrix`. Choose **Integration** if prompted, then add and install the repository.
-- **Home Assistant 2026.10.4 with HACS** — Open **HACS → ⋮ → Custom repositories**. Add `https://github.com/hSATAC/ha-artmatrix` as an **Integration**, then find **Pimoroni Art Matrix** in HACS and download it.
-- **Manual installation** — Copy `custom_components/artmatrix` into your test instance's `config/custom_components/` directory and restart Home Assistant.
+- **Marketplace (Home Assistant 2026.11 and newer)** — As an administrator, open **Settings → Marketplace → Add from link**. Connect GitHub if prompted. Enter `https://github.com/hSATAC/ha-artmatrix`, choose **Integration** if asked, then add and install the repository.
+- **Standalone HACS (Home Assistant 2026.10.4)** — Open **HACS → ⋮ → Custom repositories**. Add `https://github.com/hSATAC/ha-artmatrix` as an **Integration**, then find **Pimoroni Art Matrix** in HACS and download it.
+- **Manual installation** — Download **Source code (zip)** from the [latest stable release](https://github.com/hSATAC/ha-artmatrix/releases/latest). Extract it and copy only the `custom_components/artmatrix` folder into `<config>/custom_components/`. Check that `<config>/custom_components/artmatrix/manifest.json` exists, then restart Home Assistant.
 
-Follow any restart prompt. In **Settings → Devices & services → Add integration**, search for **Pimoroni Art Matrix**. Enter the board's IP address or hostname without a URL scheme or path. Use **Reconfigure** if the address changes. The firmware has no permanent device identifier, so avoid adding the same board under different addresses.
+### Connect a display
+
+1. Follow any restart prompt. Open **Settings → Devices & services → Add integration** and search for **Pimoroni Art Matrix**.
+2. Enter the board's IP address or hostname without a URL scheme, port or path. Add each board once. Use **Reconfigure** if its address changes.
+3. Open the device page to check the brightness against the board's settings page. To add optional switches, open **Configure** on the integration entry.
+
+### Updates
+
+Use **Settings → Updates** in Marketplace or the repository page in HACS. If you installed from `main`, choose the stable release when offered and keep your existing integration entry. For a manual update, back up your configuration, replace the `artmatrix` folder with the one from the new release and restart Home Assistant.
+
+When upgrading from a development build, review automations that target a whole device or area. Use explicit entity IDs to change plugin switches under **Configuration**.
 
 ## Local network and storage
 
-Allow Home Assistant to reach the board on TCP port 80. The board's HTTP controls are unauthenticated. Limit access to trusted clients and keep the device off the public internet.
+Allow Home Assistant to initiate connections to the board on **TCP port 80** and allow return traffic. Across VLANs, use a reserved address or a hostname Home Assistant can resolve. The board needs no inbound access to Home Assistant. Its HTTP controls are unauthenticated, so restrict access to trusted clients and keep the board off the public internet. GitHub access is only needed for installation and updates.
 
 The integration polls every 30 seconds. Each poll reads the settings page and, if any plugin switches are selected, one shared plugin inventory. If a working endpoint times out or disconnects, the integration waits one second and retries only that GET once. A successful retry keeps the controls available. Invalid responses skip this retry.
 
 Settings changes can persist to flash. Prefer discrete brightness levels and avoid continuously writing from a changing sensor.
+
+## Troubleshooting
+
+- **Cannot add the display.** Check the host and network route from Home Assistant. A browser on another VLAN may have different access. Verify that the address opens the stock settings page and that the same board has not already been added under a different address.
+- **Missing plugin switches.** Open **Configure** on the integration entry, select plugins and save. Look under **Configuration** on the device page. Refresh the browser if icons still look outdated.
 
 ### Understanding Activity
 
@@ -84,7 +99,11 @@ The log names the failure type. `TimeoutError` means the request exceeded its ti
 
 During a command, a connection error reading the settings page triggers one more read after one second. The board may have applied a change even if Home Assistant could not confirm it. Check the board before repeating the command. The integration never resends a write automatically.
 
-See the [protocol notes](docs/stock-protocol.md) for firmware limitations and [local verification guide](docs/local-tests.md) for the test commands.
+## Support and development
+
+Read the [changelog](CHANGELOG.md) for release notes and the [protocol notes](docs/stock-protocol.md) for firmware limitations. The [verification guide](docs/local-tests.md) distinguishes simulated tests from hardware observations.
+
+See [Contributing](CONTRIBUTING.md) for reporting a problem, removing private details and testing a change. Maintainers can follow the [release and catalog checklist](docs/distribution.md).
 
 ## License
 
