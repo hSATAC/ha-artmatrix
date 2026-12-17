@@ -1,0 +1,101 @@
+{
+  "title": "Pimoroni Art Matrix",
+  "config": {
+    "step": {
+      "user": {
+        "title": "連線至 Art Matrix",
+        "description": "請輸入區域網路的 IP 位址或主機名稱，省略協定名稱。每台裝置只需設定一個位址，系統無法辨識同一台裝置的不同別名。",
+        "data": {
+          "host": "IP 位址或主機名稱"
+        }
+      },
+      "reconfigure": {
+        "title": "變更 Art Matrix 位址",
+        "description": "請確認新位址屬於同一台裝置。韌體未提供永久裝置識別碼，原有的實體和自動化將改用新位址。",
+        "data": {
+          "host": "IP 位址或主機名稱"
+        }
+      }
+    },
+    "error": {
+      "invalid_host": "請輸入有效的 IP 位址或主機名稱，省略連接埠和路徑。",
+      "cannot_connect": "無法連線。請檢查位址和區域網路連線。",
+      "invalid_device": "設定頁面與支援的 Art Matrix 格式不符。"
+    },
+    "abort": {
+      "already_configured": "已設定此位址。",
+      "reconfigure_successful": "已更新位址。"
+    }
+  },
+  "entity": {
+    "light": {
+      "display": {
+        "name": "顯示面板"
+      }
+    },
+    "switch": {
+      "ambient_leds": {
+        "name": "背面氛圍燈"
+      },
+      "plugin": {
+        "name": "輪播 {plugin}"
+      }
+    },
+    "button": {
+      "restart": {
+        "name": "重新啟動"
+      }
+    },
+    "number": {
+      "rotation_interval": {
+        "name": "輪播間隔"
+      }
+    }
+  },
+  "exceptions": {
+    "busy": {
+      "message": "裝置正在安裝外掛程式，請等待安裝完成。"
+    },
+    "restarting": {
+      "message": "裝置正在重新啟動或中斷連線，請等待裝置恢復。"
+    },
+    "restart_uncertain": {
+      "message": "裝置可能已重新啟動。再次按下重新啟動前，請先確認裝置狀態。"
+    },
+    "cannot_connect": {
+      "message": "無法連線至 Art Matrix。"
+    },
+    "invalid_device": {
+      "message": "無法讀取預期的 Art Matrix 設定。"
+    },
+    "cannot_confirm": {
+      "message": "無法確認新設定，請查看裝置設定頁面。"
+    },
+    "write_failed": {
+      "message": "裝置未確認變更，請在重試前檢查目前狀態。"
+    },
+    "whole_seconds": {
+      "message": "請輸入整數秒數。"
+    },
+    "inventory_failed": {
+      "message": "無法讀取已安裝的外掛程式。請確認裝置連線後再試一次。"
+    },
+    "plugin_missing": {
+      "message": "此外掛程式已移除或未選取。請在設定中檢查外掛程式開關。"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "選擇外掛程式開關",
+        "description": "勾選要在 Home Assistant 建立開關的外掛程式。儲存選項不會改變裝置設定。打開開關會將外掛程式加入輪播，可能需要等待才會顯示。請先開啟替代的外掛程式再關閉最後一個，避免只顯示 QR Code。\n\n輪播間隔以秒為單位。裝置重新啟動後，設定頁可能會無條件捨去不足整分鐘或整小時的部分。",
+        "data": {
+          "plugins": "外掛程式開關"
+        }
+      }
+    },
+    "abort": {
+      "inventory_failed": "無法讀取已安裝的外掛程式。請確認裝置連線後再試一次。"
+    }
+  }
+}

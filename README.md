@@ -1,0 +1,41 @@
+# Pimoroni Art Matrix for Home Assistant
+
+Control a [Pimoroni Art Matrix](https://shop.pimoroni.com/products/artmatrix) running stock firmware over local HTTP. This independent custom integration needs no additional display plugin or cloud account.
+
+**Development status** — Tested with simulated HTTP responses on Home Assistant 2026.10.4, 2026.11.0 and 2026.12.2. Read-only checks on one board running firmware v1.0.0 confirmed the settings and inventory formats. Physical control tests and release validation are pending.
+
+## Controls
+
+| Entity | What it does |
+|---|---|
+| Display | Adjust panel brightness. Off requests 0% brightness. The board remains powered and rotation continues. On restores the last confirmed nonzero brightness, falling back to 30%. |
+| Ambient LEDs | Enable the rear lighting effect independently of the panel brightness. |
+| Rotation interval | Set the time per plugin in whole seconds from 1 to 86,400. After a reboot the device page may round the displayed interval down to whole minutes or hours. |
+| Restart | Request a reboot. Check the board before retrying if the request times out. |
+| Optional plugin switches | Include or exclude individual installed plugins from rotation. |
+
+Under **Settings → Devices & services → Pimoroni Art Matrix → Configure**, select the plugins that need switches. Start with none or choose a subset. Changing this selection only changes which switches Home Assistant creates. Turning a switch on or off changes the board's rotation. An enabled plugin may take time to appear. Keep at least one eligible plugin enabled to avoid the firmware's QR screen.
+
+Install, order and configure plugins in the board's web interface. Stock firmware does not report the currently displayed plugin or provide an immediate selection command.
+
+## Install the development version
+
+The minimum tested Home Assistant version is 2026.10.4. Until the first release, installing from GitHub follows the latest commit on `main`. Use a test instance while physical control tests are pending.
+
+- **Home Assistant 2026.11 and newer** — Open **Settings → Marketplace → Add from link** and enter `https://github.com/hSATAC/ha-artmatrix`. Choose **Integration** if prompted, then add and install the repository.
+- **Home Assistant 2026.10.4 with HACS** — Open **HACS → ⋮ → Custom repositories**. Add `https://github.com/hSATAC/ha-artmatrix` as an **Integration**, then find **Pimoroni Art Matrix** in HACS and download it.
+- **Manual installation** — Copy `custom_components/artmatrix` into your test instance's `config/custom_components/` directory and restart Home Assistant.
+
+Follow any restart prompt. In **Settings → Devices & services → Add integration**, search for **Pimoroni Art Matrix**. Enter the board's IP address or hostname without a URL scheme or path. Use **Reconfigure** if the address changes. The firmware has no permanent device identifier, so avoid adding the same board under different addresses.
+
+## Local network and storage
+
+Allow Home Assistant to reach the board on TCP port 80. The board's HTTP controls are unauthenticated. Limit access to trusted clients and keep the device off the public internet.
+
+The integration polls every 30 seconds. A shared inventory read runs only when plugin switches are selected or the configuration dialog is opened. Settings changes can persist to flash. Prefer discrete brightness levels and avoid continuously writing from a changing sensor.
+
+See the [protocol notes](docs/stock-protocol.md) for firmware limitations and [local verification guide](docs/local-tests.md) for the test commands.
+
+## License
+
+[MIT License](LICENSE) © 2026 hSATAC.

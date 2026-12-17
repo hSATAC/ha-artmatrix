@@ -1,0 +1,14 @@
+{
+  "domain": "artmatrix",
+  "name": "Pimoroni Art Matrix",
+  "categories": ["diy_makers.boards_hardware"],
+  "codeowners": ["@hSATAC"],
+  "config_flow": true,
+  "connectivity": ["network"],
+  "documentation": "https://github.com/hSATAC/ha-artmatrix",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/hSATAC/ha-artmatrix/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

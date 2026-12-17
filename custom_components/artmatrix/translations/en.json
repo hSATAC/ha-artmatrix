@@ -1,0 +1,101 @@
+{
+  "title": "Pimoroni Art Matrix",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect your Art Matrix",
+        "description": "Enter the local IP address or hostname without a URL scheme. Use one address per board. Aliases for the same board cannot be detected.",
+        "data": {
+          "host": "IP address or hostname"
+        }
+      },
+      "reconfigure": {
+        "title": "Change the Art Matrix address",
+        "description": "Confirm that the new address belongs to this board. The firmware has no permanent device ID. Existing entities and automations will use the new address.",
+        "data": {
+          "host": "IP address or hostname"
+        }
+      }
+    },
+    "error": {
+      "invalid_host": "Enter a valid IP address or hostname without a port or path.",
+      "cannot_connect": "Could not connect. Check the address and local network access.",
+      "invalid_device": "The settings page does not match a supported Art Matrix."
+    },
+    "abort": {
+      "already_configured": "This address is already configured.",
+      "reconfigure_successful": "The address was updated."
+    }
+  },
+  "entity": {
+    "light": {
+      "display": {
+        "name": "Display"
+      }
+    },
+    "switch": {
+      "ambient_leds": {
+        "name": "Ambient LEDs"
+      },
+      "plugin": {
+        "name": "{plugin} in rotation"
+      }
+    },
+    "button": {
+      "restart": {
+        "name": "Restart"
+      }
+    },
+    "number": {
+      "rotation_interval": {
+        "name": "Rotation interval"
+      }
+    }
+  },
+  "exceptions": {
+    "busy": {
+      "message": "The board is installing a plugin. Wait for installation to finish."
+    },
+    "restarting": {
+      "message": "The device is restarting or disconnecting. Wait until it is available."
+    },
+    "restart_uncertain": {
+      "message": "The board may have restarted. Check its status before pressing Restart again."
+    },
+    "cannot_connect": {
+      "message": "Could not reach the Art Matrix."
+    },
+    "invalid_device": {
+      "message": "Could not read the expected Art Matrix settings."
+    },
+    "cannot_confirm": {
+      "message": "Could not confirm the new setting. Check the device page."
+    },
+    "write_failed": {
+      "message": "The board did not acknowledge the change. Check its current state before retrying."
+    },
+    "whole_seconds": {
+      "message": "Enter a whole number of seconds."
+    },
+    "inventory_failed": {
+      "message": "Could not read installed plugins. Check the connection and try again."
+    },
+    "plugin_missing": {
+      "message": "This plugin is no longer installed or selected. Review the plugin switches under Configure."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Choose plugin switches",
+        "description": "Select the plugins that need switches in Home Assistant. Saving these choices leaves the device unchanged. Turning a switch on includes the plugin in rotation. It may take time to appear. Enable a replacement before disabling the last plugin to avoid a QR screen.\n\nRotation interval uses seconds. After a restart, the device page can round the reported interval down to whole minutes or hours.",
+        "data": {
+          "plugins": "Plugin switches"
+        }
+      }
+    },
+    "abort": {
+      "inventory_failed": "Could not read installed plugins. Check the connection and try again."
+    }
+  }
+}
