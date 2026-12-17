@@ -42,6 +42,12 @@ Allow Home Assistant to reach the board on TCP port 80. The board's HTTP control
 
 The integration polls every 30 seconds. A shared inventory read runs only when plugin switches are selected or the configuration dialog is opened. Settings changes can persist to flash. Prefer discrete brightness levels and avoid continuously writing from a changing sensor.
 
+### If all controls become unavailable
+
+Display, Ambient LEDs and Rotation interval share one settings page. If a connection error interrupts a settings read during a command, the integration waits one second and retries the read once. If the page still cannot be read, all controls become unavailable. With polling enabled, Home Assistant checks again after about five seconds or at the next poll, whichever comes first.
+
+The board may have applied a change even if Home Assistant could not confirm it. Check the board before repeating the command. The integration never resends a write automatically.
+
 See the [protocol notes](docs/stock-protocol.md) for firmware limitations and [local verification guide](docs/local-tests.md) for the test commands.
 
 ## License

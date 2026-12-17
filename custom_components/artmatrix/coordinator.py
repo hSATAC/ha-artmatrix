@@ -5,12 +5,13 @@ import logging
 from asyncio import sleep
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from time import monotonic
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import (
@@ -45,6 +46,8 @@ class BoardState:
 class ArtMatrixCoordinator(DataUpdateCoordinator[BoardState]):
     """Keep all reads, settings changes and restarts ordered on the board."""
 
+    config_entry: ArtMatrixEntry
+
     def __init__(
         self, hass: HomeAssistant, entry: ArtMatrixEntry, client: ArtMatrixClient
     ) -> None:
@@ -60,6 +63,7 @@ class ArtMatrixCoordinator(DataUpdateCoordinator[BoardState]):
         self.selected: tuple[str, ...] = tuple(entry.options.get(CONF_PLUGINS, ()))
         self._lock = asyncio.Lock()
         self._pending: asyncio.Event | None = None
+        self._cancel_recovery: Callable[[], None] | None = None
         self._closing = False
         self.restarting = False
         self._read_at = 0.0
@@ -73,11 +77,39 @@ class ArtMatrixCoordinator(DataUpdateCoordinator[BoardState]):
         self._closing = True
         if self._pending:
             self._pending.set()
+        self._cancel_pending_recovery()
         await super().async_shutdown()
 
-    async def _read_settings(self) -> Settings:
+    def _cancel_pending_recovery(self) -> None:
+        if self._cancel_recovery:
+            self._cancel_recovery()
+            self._cancel_recovery = None
+
+    async def _recover(self, _now: datetime) -> None:
+        """Run one early poll unless a regular poll already took over."""
+        self._cancel_recovery = None
+        if not self._closing and not self.last_update_success:
+            await self.async_refresh()
+
+    async def _fetch_settings(self, retry_transport: bool) -> Settings:
+        """Give a failed command-side GET one more chance before going offline."""
         try:
-            settings = await self.client.settings()
+            return await self.client.settings()
+        except ArtMatrixError as err:
+            if not retry_transport or isinstance(err, InvalidResponse) or self._closing:
+                raise
+            _LOGGER.debug(
+                "Settings read failed (%s), retrying GET in one second",
+                type(err.__cause__ or err).__name__,
+            )
+            await sleep(1)
+            if self._closing:
+                raise
+        return await self.client.settings()
+
+    async def _read_settings(self, *, retry_transport: bool = False) -> Settings:
+        try:
+            settings = await self._fetch_settings(retry_transport)
         except ArtMatrixError as err:
             self.error = (
                 "invalid_device"
@@ -110,6 +142,7 @@ class ArtMatrixCoordinator(DataUpdateCoordinator[BoardState]):
 
     async def _async_update_data(self) -> BoardState:
         async with self._lock:
+            self._cancel_pending_recovery()
             settings = await self._read_settings()
             plugins = await self._inventory() if self.selected else None
             return BoardState(settings, plugins)
@@ -117,9 +150,18 @@ class ArtMatrixCoordinator(DataUpdateCoordinator[BoardState]):
     async def _refresh_locked(self) -> None:
         """Publish a confirmed change without recursively acquiring the I/O lock."""
         try:
-            settings = await self._read_settings()
+            settings = await self._read_settings(retry_transport=True)
         except UpdateFailed as err:
             self.async_set_update_error(err)
+            # async_set_update_error does not schedule UpdateFailed.retry_after.
+            if (
+                not self._closing
+                and not self.config_entry.pref_disable_polling
+                and err.retry_after is not None
+            ):
+                self._cancel_recovery = async_call_later(
+                    self.hass, err.retry_after, self._recover
+                )
             raise _error("cannot_confirm") from err
         self._publish_partial(replace(self.data, settings=settings))
 
@@ -154,6 +196,13 @@ class ArtMatrixCoordinator(DataUpdateCoordinator[BoardState]):
             raise _error("write_failed") from error
         return result
 
+    async def _prepare_change(self) -> None:
+        """Recheck availability after waiting for earlier commands."""
+        if self._closing or not self.last_update_success:
+            raise _error("cannot_connect")
+        if monotonic() - self._read_at > 5:
+            await self._refresh_locked()
+
     async def _change(
         self,
         current: Callable[[Settings], int | None],
@@ -161,8 +210,6 @@ class ArtMatrixCoordinator(DataUpdateCoordinator[BoardState]):
         write: Callable[[], Awaitable[None]],
     ) -> None:
         """Compare in device units, send once and reconcile even on timeout."""
-        if monotonic() - self._read_at > 5:
-            await self._refresh_locked()
         if current(self.data.settings) is None:
             raise _error("invalid_device")
         if current(self.data.settings) == target:
@@ -187,10 +234,12 @@ class ArtMatrixCoordinator(DataUpdateCoordinator[BoardState]):
                         return
                 except TimeoutError:
                     pass
+            await self._prepare_change()
+            # A newer level or Off can arrive while reading stale settings.
+            if pending.is_set():
+                return
             self._pending = None
             if level is None:
-                if monotonic() - self._read_at > 5:
-                    await self._refresh_locked()
                 level = self.data.settings.brightness or self.last_level
             target = level
             await self._change(
@@ -203,6 +252,7 @@ class ArtMatrixCoordinator(DataUpdateCoordinator[BoardState]):
         """Set the independent ambient preference."""
         self._check_ready()
         async with self._lock:
+            await self._prepare_change()
             await self._change(
                 lambda s: s.ambient, enabled, lambda: self.client.set_ambient(enabled)
             )
@@ -211,6 +261,7 @@ class ArtMatrixCoordinator(DataUpdateCoordinator[BoardState]):
         """Change the global dwell time."""
         self._check_ready()
         async with self._lock:
+            await self._prepare_change()
             await self._change(
                 lambda s: s.interval, seconds, lambda: self.client.set_interval(seconds)
             )

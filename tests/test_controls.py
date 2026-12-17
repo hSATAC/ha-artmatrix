@@ -1,10 +1,19 @@
 """Control behavior against simulated stock settings."""
 
 import asyncio
-from unittest.mock import patch
+from datetime import timedelta
+from time import monotonic
+from unittest.mock import AsyncMock, patch
 
+import aiohttp
 import pytest
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.util import dt as dt_util
+
+try:
+    from pytest_homeassistant.common import async_fire_time_changed
+except ImportError:
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from .fixtures import BASE, call, entity_id, page
 
@@ -65,6 +74,110 @@ async def test_slider_burst(hass, board, aioclient_mock, off):
         commands.append(call(hass, board, "display", "turn_off"))
     await asyncio.gather(*commands)
     assert posts(aioclient_mock) == [(f"/brightness?value={0 if off else 100}", None)]
+
+
+@pytest.mark.parametrize("exc", [TimeoutError, aiohttp.ServerDisconnectedError])
+async def test_brightness_recovers_one_failed_readback(
+    hass, board, aioclient_mock, exc
+):
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(BASE + "/brightness", status=204)
+    response = aioclient_mock.request("get", BASE + "/", text=page(100))
+    response.side_effect = AsyncMock(side_effect=[exc(), response])
+    display = entity_id(hass, board, "display")
+    states = []
+    remove = board.runtime_data.async_add_listener(
+        lambda: states.append(hass.states.get(display).state)
+    )
+    try:
+        await call(hass, board, "display", "turn_on", brightness=255)
+    finally:
+        remove()
+
+    assert states == ["on"]
+    assert hass.states.get(display).attributes["brightness"] == 255
+    assert [method for method, *_ in aioclient_mock.mock_calls] == [
+        "POST",
+        "GET",
+        "GET",
+    ]
+
+
+async def test_off_supersedes_brightness_during_read_retry(hass, board, aioclient_mock):
+    """The board is already dark by the time a stale settings read succeeds."""
+    aioclient_mock.clear_requests()
+    response = aioclient_mock.request("get", BASE + "/", text=page(0))
+    response.side_effect = AsyncMock(side_effect=[TimeoutError(), response])
+    aioclient_mock.post(BASE + "/brightness", status=204)
+    retrying = asyncio.Event()
+    resume = asyncio.Event()
+
+    async def pause(seconds):
+        retrying.set()
+        await resume.wait()
+
+    with (
+        patch(
+            "custom_components.artmatrix.coordinator.monotonic",
+            return_value=monotonic() + 10,
+        ),
+        patch("custom_components.artmatrix.coordinator.sleep", pause),
+    ):
+        first = asyncio.create_task(board.runtime_data.async_brightness(90))
+        await asyncio.wait_for(retrying.wait(), 2)
+        off = asyncio.create_task(board.runtime_data.async_brightness(0))
+        resume.set()
+        await asyncio.gather(first, off)
+
+    assert hass.states.get(entity_id(hass, board, "display")).state == "off"
+    assert [method for method, *_ in aioclient_mock.mock_calls] == ["GET", "GET"]
+
+
+async def test_brightness_outage_recovers_before_next_poll(hass, board, aioclient_mock):
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(BASE + "/brightness", status=204)
+    aioclient_mock.get(BASE + "/", exc=TimeoutError)
+    with pytest.raises(HomeAssistantError) as err:
+        await call(hass, board, "display", "turn_on", brightness=255)
+    assert err.value.translation_key == "cannot_confirm"
+    keys = ("display", "ambient_leds", "rotation_interval", "restart")
+    for key in keys:
+        assert hass.states.get(entity_id(hass, board, key)).state == "unavailable"
+    assert posts(aioclient_mock) == [("/brightness?value=100", None)]
+    assert aioclient_mock.call_count == 3
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(BASE + "/", text=page(100))
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=6))
+    await hass.async_block_till_done()
+    for key in keys:
+        assert hass.states.get(entity_id(hass, board, key)).state != "unavailable"
+    assert (
+        hass.states.get(entity_id(hass, board, "display")).attributes["brightness"]
+        == 255
+    )
+    assert [method for method, *_ in aioclient_mock.mock_calls] == ["GET"]
+
+
+@pytest.mark.parametrize("unload", [True, False])
+async def test_cancel_early_poll_on_unload_or_refresh(
+    hass, board, aioclient_mock, unload
+):
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(BASE + "/brightness", status=204)
+    aioclient_mock.get(BASE + "/", text="invalid page")
+    with pytest.raises(HomeAssistantError):
+        await call(hass, board, "display", "turn_off")
+    assert [method for method, *_ in aioclient_mock.mock_calls] == ["POST", "GET"]
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(BASE + "/", text=page(0))
+    if unload:
+        assert await hass.config_entries.async_unload(board.entry_id)
+    else:
+        await board.runtime_data.async_refresh()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=6))
+    await hass.async_block_till_done()
+    assert aioclient_mock.call_count == (0 if unload else 1)
 
 
 async def test_ambient_only(hass, board, aioclient_mock):
