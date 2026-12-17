@@ -60,13 +60,18 @@ Follow any restart prompt. In **Settings → Devices & services → Add integrat
 
 Allow Home Assistant to reach the board on TCP port 80. The board's HTTP controls are unauthenticated. Limit access to trusted clients and keep the device off the public internet.
 
-The integration polls every 30 seconds. A shared inventory read runs only when plugin switches are selected or the configuration dialog is opened. Settings changes can persist to flash. Prefer discrete brightness levels and avoid continuously writing from a changing sensor.
+The integration polls every 30 seconds. Each poll reads the settings page and, if any plugin switches are selected, one shared plugin inventory. If a working endpoint times out or disconnects, the integration waits one second and retries only that GET once. A successful retry keeps the controls available. Invalid responses skip this retry.
+
+Settings changes can persist to flash. Prefer discrete brightness levels and avoid continuously writing from a changing sensor.
 
 ### Understanding Activity
 
 - **Restart returns to Unknown.** Home Assistant [buttons](https://www.home-assistant.io/integrations/button/#button-states) show the last press time. An unpressed button can return to Unknown after a reload or connection recovery. This does not indicate a reboot.
 - **Briefly Unavailable after changing the plugin selection in Configure.** Home Assistant [reloads the integration](https://contributors.home-assistant.io/core/integrations/options-flow/) to update the list of switches. This leaves the board settings unchanged.
-- **All controls become Unavailable together.** Check **Settings → System → Logs** for `Error fetching artmatrix data`. A failed settings poll affects every entity. With polling enabled, the integration retries after about 5, 10, 20 and then 30 seconds until a read succeeds. If only the plugin switches become unavailable, check the installed plugins on the board.
+- **All controls become Unavailable together.** Check **Settings → System → Logs** for `GET / failed`. A failed settings poll affects every entity. With polling enabled, the integration checks again after about 5, 10, 20 and then 30 seconds until a read succeeds.
+- **Only plugin switches become Unavailable.** A `GET /plugins.json failed` warning means the shared inventory could not be read. The next regular poll checks it again. If only one switch is affected, check that the plugin is still installed.
+
+The log names the failure type. `TimeoutError` means the request exceeded its time limit. `ServerDisconnectedError` means the server closed the connection unexpectedly. `InvalidResponse` means the HTTP status or content did not match the expected format. Enable debug logging for the integration to see individual retries and successful recoveries.
 
 During a command, a connection error reading the settings page triggers one more read after one second. The board may have applied a change even if Home Assistant could not confirm it. Check the board before repeating the command. The integration never resends a write automatically.
 

@@ -77,6 +77,9 @@
     "cannot_connect": {
       "message": "無法連線至 Art Matrix。"
     },
+    "settings_read_failed": {
+      "message": "GET / 失敗（{reason}），無法讀取 Art Matrix 設定。"
+    },
     "invalid_device": {
       "message": "無法讀取預期的 Art Matrix 設定。"
     },

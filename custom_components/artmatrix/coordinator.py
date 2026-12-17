@@ -35,6 +35,13 @@ def _error(key: str) -> HomeAssistantError:
     return HomeAssistantError(translation_domain=DOMAIN, translation_key=key)
 
 
+def _read_failure(err: ArtMatrixError) -> str:
+    """Describe the failure without including addresses or response bodies."""
+    if isinstance(err, InvalidResponse):
+        return "InvalidResponse"
+    return type(err.__cause__ or err).__name__
+
+
 @dataclass(frozen=True, slots=True)
 class BoardState:
     """Settings are required. Inventory can fail independently."""
@@ -91,25 +98,32 @@ class ArtMatrixCoordinator(DataUpdateCoordinator[BoardState]):
         if not self._closing and not self.last_update_success:
             await self.async_refresh()
 
-    async def _fetch_settings(self, retry_transport: bool) -> Settings:
-        """Give a failed command-side GET one more chance before going offline."""
+    async def _get[T](
+        self, path: str, read: Callable[[], Awaitable[T]], *, retry_transport: bool
+    ) -> T:
+        """Retry only a transport failure while holding the board's I/O lock."""
         try:
-            return await self.client.settings()
+            return await read()
         except ArtMatrixError as err:
             if not retry_transport or isinstance(err, InvalidResponse) or self._closing:
                 raise
             _LOGGER.debug(
-                "Settings read failed (%s), retrying GET in one second",
-                type(err.__cause__ or err).__name__,
+                "GET %s failed (%s), retrying once in one second",
+                path,
+                _read_failure(err),
             )
             await sleep(1)
             if self._closing:
                 raise
-        return await self.client.settings()
+        result = await read()
+        _LOGGER.debug("GET %s succeeded on retry", path)
+        return result
 
-    async def _read_settings(self, *, retry_transport: bool = False) -> Settings:
+    async def _read_settings(self, *, retry_transport: bool) -> Settings:
         try:
-            settings = await self._fetch_settings(retry_transport)
+            settings = await self._get(
+                "/", self.client.settings, retry_transport=retry_transport
+            )
         except ArtMatrixError as err:
             self.error = (
                 "invalid_device"
@@ -119,8 +133,11 @@ class ArtMatrixCoordinator(DataUpdateCoordinator[BoardState]):
             retry = self._retry
             self._retry = min(POLL_SECONDS, 2 * retry)
             raise UpdateFailed(
-                translation_domain=DOMAIN, translation_key=self.error, retry_after=retry
-            ) from err
+                translation_domain=DOMAIN,
+                translation_key="settings_read_failed",
+                translation_placeholders={"reason": _read_failure(err)},
+                retry_after=retry,
+            ) from None
         self._read_at = monotonic()
         self._retry = 5
         self.error = None
@@ -128,12 +145,26 @@ class ArtMatrixCoordinator(DataUpdateCoordinator[BoardState]):
             self.last_level = settings.brightness
         return settings
 
-    async def _inventory(self) -> dict[str, Plugin] | None:
+    async def _inventory(
+        self, *, retry_transport: bool = False
+    ) -> dict[str, Plugin] | None:
+        was_unavailable = self.data is not None and self.data.plugins is None
         try:
-            return await self.client.plugins()
+            plugins = await self._get(
+                "/plugins.json",
+                self.client.plugins,
+                retry_transport=retry_transport and not was_unavailable,
+            )
         except ArtMatrixError as err:
-            _LOGGER.debug("Could not refresh plugin inventory (%s)", type(err).__name__)
+            if not was_unavailable:
+                _LOGGER.warning(
+                    "GET /plugins.json failed (%s). Plugin switches are unavailable",
+                    _read_failure(err),
+                )
             return None
+        if was_unavailable:
+            _LOGGER.info("Plugin inventory recovered")
+        return plugins
 
     async def async_installed_plugins(self) -> dict[str, Plugin]:
         """Fetch all installed plugins when Configure is opened."""
@@ -143,8 +174,16 @@ class ArtMatrixCoordinator(DataUpdateCoordinator[BoardState]):
     async def _async_update_data(self) -> BoardState:
         async with self._lock:
             self._cancel_pending_recovery()
-            settings = await self._read_settings()
-            plugins = await self._inventory() if self.selected else None
+            # Setup and offline recovery already have a scheduled backoff.
+            retry = (
+                self.data is not None
+                and self.last_update_success
+                and not self.restarting
+            )
+            settings = await self._read_settings(retry_transport=retry)
+            plugins = (
+                await self._inventory(retry_transport=retry) if self.selected else None
+            )
             return BoardState(settings, plugins)
 
     async def _refresh_locked(self) -> None:

@@ -57,6 +57,7 @@ The [full HACS Action](https://github.com/hacs/integration/blob/79c9f2a436a03dc3
 
 - Setup, polling, reconfiguration and diagnostics produce no POST requests. Unloading stops polling and cancels unsent slider changes.
 - One settings read every 30 seconds covers the fixed entities. With at least one selected plugin, all switches share one additional inventory read. Opening Configure fetches the current inventory. No catalog or usage polling occurs.
+- A transport failure during normal polling retries the affected GET once after one second. Invalid responses, initial setup and ongoing outages skip this extra request. Check that failure logs identify the endpoint and exception type without disclosing the address or response body.
 - A slider burst settles for 500 ms. The integration compares settings in device units, refreshes settings older than five seconds before a change, and reads back the affected resource. A timeout never repeats a POST.
 - The rotation input accepts 1 to 86,400 whole seconds. The upper bound is a UI choice. Stock firmware converts the displayed interval to whole minutes or hours after boot. For example, an interval stored as 90 seconds can be reported as 60 seconds after a restart. Polling never writes the reported value back.
 - Choosing or removing plugin switches changes HA only. Before a membership write, the integration checks installation and current membership. Failed imports trigger a fresh read. Uninstalled plugins stay unavailable until reinstalled or deselected.

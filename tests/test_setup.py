@@ -1,7 +1,10 @@
 """Config flows, registration, availability and privacy."""
 
 import json
+import logging
+from unittest.mock import AsyncMock, patch
 
+import aiohttp
 import pytest
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.data_entry_flow import FlowResultType
@@ -128,6 +131,82 @@ async def test_retry_setup(hass, entry, aioclient_mock):
     aioclient_mock.get(BASE + "/", exc=TimeoutError)
     await hass.config_entries.async_setup(entry.entry_id)
     assert entry.state is ConfigEntryState.SETUP_RETRY
+
+
+@pytest.mark.parametrize("failure", [TimeoutError, aiohttp.ServerDisconnectedError])
+async def test_poll_recovers_before_publishing_unavailable(
+    hass, board, aioclient_mock, failure, caplog
+):
+    aioclient_mock.clear_requests()
+    response = aioclient_mock.request("get", BASE + "/", text=page(0))
+    response.side_effect = AsyncMock(side_effect=[failure("private-data"), response])
+    caplog.set_level(logging.DEBUG, logger="custom_components.artmatrix.coordinator")
+    display = entity_id(hass, board, "display")
+    states = []
+    remove = board.runtime_data.async_add_listener(
+        lambda: states.append(hass.states.get(display).state)
+    )
+    try:
+        with patch("custom_components.artmatrix.coordinator.sleep") as pause:
+            await board.runtime_data.async_refresh()
+    finally:
+        remove()
+    assert states == ["off"]
+    pause.assert_awaited_once_with(1)
+    assert [method for method, *_ in aioclient_mock.mock_calls] == ["GET", "GET"]
+    assert "Error fetching artmatrix data" not in caplog.text
+    assert failure.__name__ in caplog.text
+    assert "GET / succeeded on retry" in caplog.text
+    assert "private-data" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("response", "reason", "attempts"),
+    [
+        ({"exc": TimeoutError("private-data")}, "TimeoutError", 2),
+        (
+            {"exc": aiohttp.ServerDisconnectedError("private-data")},
+            "ServerDisconnectedError",
+            2,
+        ),
+        ({"text": "private-data"}, "InvalidResponse", 1),
+    ],
+)
+async def test_poll_failure_reports_cause_once_and_backs_off(
+    hass, board, aioclient_mock, caplog, response, reason, attempts
+):
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(BASE + "/", **response)
+    caplog.clear()
+    with patch("custom_components.artmatrix.coordinator.sleep"):
+        await board.runtime_data.async_refresh()
+        assert aioclient_mock.call_count == attempts
+        assert hass.states.get(entity_id(hass, board, "display")).state == "unavailable"
+        assert board.runtime_data.last_exception.retry_after == 5
+        await board.runtime_data.async_refresh()
+    assert board.runtime_data.last_exception.retry_after == 10
+    assert [method for method, *_ in aioclient_mock.mock_calls] == ["GET"] * (
+        attempts + 1
+    )
+    errors = [r.message for r in caplog.records if r.levelno >= logging.ERROR]
+    assert len(errors) == 1
+    assert "GET / " in errors[0]
+    assert reason in errors[0]
+    assert "private-data" not in caplog.text
+    assert HOST not in errors[0]
+
+
+async def test_unload_during_poll_retry_cancels_second_get(hass, board, aioclient_mock):
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(BASE + "/", exc=TimeoutError)
+
+    async def unload(_seconds):
+        assert await hass.config_entries.async_unload(board.entry_id)
+
+    with patch("custom_components.artmatrix.coordinator.sleep", unload):
+        await board.runtime_data.async_refresh()
+    assert board.state is ConfigEntryState.NOT_LOADED
+    assert aioclient_mock.call_count == 1
 
 
 async def test_recover_and_partial_settings(hass, board, aioclient_mock):

@@ -1,6 +1,8 @@
 """Only explicitly chosen rotation switches belong in Home Assistant."""
 
 import json
+import logging
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from custom_components.artmatrix.diagnostics import async_get_config_entry_diagnostics
@@ -155,6 +157,50 @@ async def test_shared_inventory_poll_and_diagnostics(hass, selected, aioclient_m
         ("GET", "/"),
         ("GET", "/plugins.json"),
     ]
+
+
+@pytest.mark.parametrize("path", ["/", "/plugins.json"])
+async def test_poll_only_retries_the_failed_resource(
+    hass, selected, aioclient_mock, path
+):
+    aioclient_mock.clear_requests()
+    settings = aioclient_mock.request("get", BASE + "/", text=page(0))
+    inventory = aioclient_mock.request("get", BASE + "/plugins.json", json=INVENTORY)
+    failed = settings if path == "/" else inventory
+    failed.side_effect = AsyncMock(side_effect=[TimeoutError(), failed])
+    with patch("custom_components.artmatrix.coordinator.sleep") as pause:
+        await selected.runtime_data.async_refresh()
+    pause.assert_awaited_once_with(1)
+    assert [(method, url.path) for method, url, *_ in aioclient_mock.mock_calls] == [
+        ("GET", "/"),
+        ("GET", path),
+        ("GET", "/plugins.json"),
+    ]
+    assert plugin_states(hass, selected) == {"stars": "on", "ocean": "off"}
+    assert hass.states.get(entity_id(hass, selected, "display")).state == "off"
+
+
+async def test_inventory_outage_warns_once_and_preserves_display(
+    hass, selected, aioclient_mock, caplog
+):
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(BASE + "/", text=page())
+    aioclient_mock.get(BASE + "/plugins.json", exc=TimeoutError("private-data"))
+    caplog.clear()
+    with patch("custom_components.artmatrix.coordinator.sleep") as pause:
+        await selected.runtime_data.async_refresh()
+        await selected.runtime_data.async_refresh()
+    pause.assert_awaited_once_with(1)
+    assert plugin_states(hass, selected) == {
+        "stars": "unavailable",
+        "ocean": "unavailable",
+    }
+    assert hass.states.get(entity_id(hass, selected, "display")).state == "on"
+    warnings = [r.message for r in caplog.records if r.levelno >= logging.WARNING]
+    assert len(warnings) == 1
+    assert "GET /plugins.json" in warnings[0]
+    assert "TimeoutError" in warnings[0]
+    assert "private-data" not in caplog.text
 
 
 @pytest.mark.parametrize("failed", [True, False])
