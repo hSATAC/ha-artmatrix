@@ -6,11 +6,20 @@ Control a [Pimoroni Art Matrix](https://shop.pimoroni.com/products/artmatrix) ru
 
 [![Install Pimoroni Art Matrix via HACS or Home Assistant Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=hSATAC&repository=ha-artmatrix&category=integration)
 
-Open the link above to review the repository and confirm installation in HACS or Marketplace.
+[Installation instructions](#install-the-development-version) · [Controls](#controls) · [Brightness shortcuts](#brightness-shortcuts) · [Troubleshooting](#understanding-activity)
 
 <!-- ha-marketplace:exclude-end -->
 
 **Development status** — Tested with simulated HTTP responses on Home Assistant 2026.10.4, 2026.11.0 and 2026.12.2. Read-only checks on one board running firmware v1.0.0 confirmed the settings and inventory formats. Physical control tests and release validation are pending.
+
+## Screenshots
+
+The [device page](docs/screenshots/device-controls.jpg) shows a switch for each plugin you select in [Configure](docs/screenshots/plugin-switches.jpg). Here, **Earthquake Map** is selected but switched off, so the display skips it during rotation.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/hSATAC/ha-artmatrix/main/docs/screenshots/device-controls.jpg" width="360" alt="Art Matrix device controls with three of four plugin switches on">
+  <img src="https://raw.githubusercontent.com/hSATAC/ha-artmatrix/main/docs/screenshots/plugin-switches.jpg" width="360" alt="Choose plugin switches with Earthquake Map, Firework, Retro Rail and Weather selected">
+</p>
 
 ## Controls
 
