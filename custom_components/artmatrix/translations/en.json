@@ -33,6 +33,18 @@
         "name": "Display"
       }
     },
+    "select": {
+      "brightness_preset": {
+        "name": "Brightness preset",
+        "state": {
+          "off": "Off",
+          "low": "Low",
+          "medium": "Medium",
+          "full": "Full",
+          "custom": "Custom"
+        }
+      }
+    },
     "switch": {
       "ambient_leds": {
         "name": "Ambient LEDs"

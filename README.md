@@ -17,6 +17,7 @@ Open the link above to review the repository and confirm installation in HACS or
 | Entity | What it does |
 |---|---|
 | Display | Adjust panel brightness. Off requests 0% brightness. The board remains powered and rotation continues. On restores the last confirmed nonzero brightness, falling back to 30%. |
+| Brightness preset | Choose Off (0%), Low (30%), Medium (60%) or Full (100%). Other display levels appear as Custom. |
 | Ambient LEDs | Enable the rear lighting effect independently of the panel brightness. |
 | Rotation interval | Set the time per plugin in whole seconds from 1 to 86,400. After a reboot the device page may round the displayed interval down to whole minutes or hours. |
 | Restart | Request a reboot. Check the board before retrying if the request times out. |
@@ -25,6 +26,23 @@ Open the link above to review the repository and confirm installation in HACS or
 Under **Settings → Devices & services → Pimoroni Art Matrix → Configure**, select the plugins that need switches. Start with none or choose a subset. Changing this selection only changes which switches Home Assistant creates. Turning a switch on or off changes the board's rotation. An enabled plugin may take time to appear. Keep at least one eligible plugin enabled to avoid the firmware's QR screen.
 
 Install, order and configure plugins in the board's web interface. Stock firmware does not report the currently displayed plugin or provide an immediate selection command.
+
+### Brightness shortcuts
+
+Use **Display** for fine adjustments. At 50%, **Brightness preset** shows **Custom** and the display stays at 50%. Selecting Medium moves the slider to 60% and removes Custom from the list. Both controls share the same brightness reading and send a single change to the board.
+
+For four fixed buttons, add a [Tile card with Select options](https://www.home-assistant.io/dashboards/features/#select-options) and replace the example entity ID with yours. The tile still shows Custom when the slider is between presets.
+
+```yaml
+type: tile
+entity: select.art_matrix_brightness_preset
+features:
+  - type: select-options
+    style: buttons
+    options: ["off", "low", "medium", "full"]
+```
+
+Automations can call `select.select_option` with one of the four keys above. To set a custom level, use `light.turn_on` with `brightness_pct` on Display.
 
 ## Install the development version
 
@@ -44,7 +62,7 @@ The integration polls every 30 seconds. A shared inventory read runs only when p
 
 ### If all controls become unavailable
 
-Display, Ambient LEDs and Rotation interval share one settings page. If a connection error interrupts a settings read during a command, the integration waits one second and retries the read once. If the page still cannot be read, all controls become unavailable. With polling enabled, Home Assistant checks again after about five seconds or at the next poll, whichever comes first.
+Display, Brightness preset, Ambient LEDs and Rotation interval share one settings page. If a connection error interrupts a settings read during a command, the integration waits one second and retries the read once. If the page still cannot be read, all controls become unavailable. With polling enabled, Home Assistant checks again after about five seconds or at the next poll, whichever comes first.
 
 The board may have applied a change even if Home Assistant could not confirm it. Check the board before repeating the command. The integration never resends a write automatically.
 

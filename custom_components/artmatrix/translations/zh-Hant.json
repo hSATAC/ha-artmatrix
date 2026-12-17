@@ -33,6 +33,18 @@
         "name": "顯示面板"
       }
     },
+    "select": {
+      "brightness_preset": {
+        "name": "亮度預設",
+        "state": {
+          "off": "關閉",
+          "low": "低",
+          "medium": "中",
+          "full": "全亮",
+          "custom": "自訂"
+        }
+      }
+    },
     "switch": {
       "ambient_leds": {
         "name": "背面氛圍燈"

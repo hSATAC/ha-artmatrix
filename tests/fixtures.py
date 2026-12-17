@@ -2,6 +2,13 @@
 
 HOST = "matrix.test"
 BASE = f"http://{HOST}"
+FIXED_KEYS = (
+    "display",
+    "brightness_preset",
+    "ambient_leds",
+    "rotation_interval",
+    "restart",
+)
 INVENTORY = {
     "plugins": ["stars", "ocean", "3d_pipes"],
     "disabled": ["ocean"],

@@ -15,7 +15,7 @@ try:
 except ImportError:
     from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
-from .fixtures import BASE, call, entity_id, page
+from .fixtures import BASE, FIXED_KEYS, call, entity_id, page
 
 
 def posts(mock):
@@ -140,8 +140,7 @@ async def test_brightness_outage_recovers_before_next_poll(hass, board, aioclien
     with pytest.raises(HomeAssistantError) as err:
         await call(hass, board, "display", "turn_on", brightness=255)
     assert err.value.translation_key == "cannot_confirm"
-    keys = ("display", "ambient_leds", "rotation_interval", "restart")
-    for key in keys:
+    for key in FIXED_KEYS:
         assert hass.states.get(entity_id(hass, board, key)).state == "unavailable"
     assert posts(aioclient_mock) == [("/brightness?value=100", None)]
     assert aioclient_mock.call_count == 3
@@ -150,7 +149,7 @@ async def test_brightness_outage_recovers_before_next_poll(hass, board, aioclien
     aioclient_mock.get(BASE + "/", text=page(100))
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=6))
     await hass.async_block_till_done()
-    for key in keys:
+    for key in FIXED_KEYS:
         assert hass.states.get(entity_id(hass, board, key)).state != "unavailable"
     assert (
         hass.states.get(entity_id(hass, board, "display")).attributes["brightness"]

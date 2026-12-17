@@ -7,7 +7,13 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .api import ArtMatrixClient
 from .coordinator import ArtMatrixCoordinator, ArtMatrixEntry
 
-PLATFORMS = (Platform.LIGHT, Platform.SWITCH, Platform.NUMBER, Platform.BUTTON)
+PLATFORMS = (
+    Platform.LIGHT,
+    Platform.SELECT,
+    Platform.SWITCH,
+    Platform.NUMBER,
+    Platform.BUTTON,
+)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ArtMatrixEntry) -> bool:

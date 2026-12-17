@@ -8,7 +8,7 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
-from .fixtures import BASE, INVENTORY, call, entity_id, page
+from .fixtures import BASE, FIXED_KEYS, INVENTORY, call, entity_id, page
 
 
 async def choose(hass, board, keys):
@@ -61,10 +61,9 @@ async def test_selection_is_local_and_cleans_registry(hass, selected, aioclient_
     assert entity_id(hass, selected, "plugin_ocean") == ocean
     await choose(hass, selected, [])
     assert plugin_states(hass, selected) == {}
-    assert (
-        len(er.async_entries_for_config_entry(er.async_get(hass), selected.entry_id))
-        == 4
-    )
+    assert len(
+        er.async_entries_for_config_entry(er.async_get(hass), selected.entry_id)
+    ) == len(FIXED_KEYS)
     assert all(method == "GET" for method, *_ in aioclient_mock.mock_calls)
     aioclient_mock.clear_requests()
     aioclient_mock.get(BASE + "/", text=page())

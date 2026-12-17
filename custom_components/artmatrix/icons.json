@@ -1,0 +1,16 @@
+{
+  "entity": {
+    "select": {
+      "brightness_preset": {
+        "default": "mdi:brightness-6",
+        "state": {
+          "off": "mdi:power",
+          "low": "mdi:brightness-5",
+          "medium": "mdi:brightness-6",
+          "full": "mdi:brightness-7",
+          "custom": "mdi:tune"
+        }
+      }
+    }
+  }
+}

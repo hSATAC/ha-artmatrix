@@ -8,7 +8,7 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-from .fixtures import BASE, HOST, entity_id, page
+from .fixtures import BASE, FIXED_KEYS, HOST, entity_id, page
 
 
 async def setup_host(hass, host):
@@ -70,8 +70,14 @@ async def test_fixed_entities_and_diagnostics(hass, board, aioclient_mock):
 
     registry = er.async_get(hass)
     entities = er.async_entries_for_config_entry(registry, board.entry_id)
-    assert {e.domain for e in entities} == {"switch", "button", "number", "light"}
-    assert len(entities) == 4
+    assert {e.domain for e in entities} == {
+        "switch",
+        "button",
+        "number",
+        "light",
+        "select",
+    }
+    assert len(entities) == len(FIXED_KEYS)
     device = dr.async_get(hass).async_get(entities[0].device_id)
     assert ("artmatrix", board.entry_id) in device.identifiers
     assert device.sw_version == "v1.0.0"
@@ -86,6 +92,7 @@ async def test_fixed_entities_and_diagnostics(hass, board, aioclient_mock):
 
 async def test_reconfigure_multiple_boards(hass, board, aioclient_mock):
     display = entity_id(hass, board, "display")
+    preset = entity_id(hass, board, "brightness_preset")
     aioclient_mock.get("http://other.test/", text=page(100))
     other = (await setup_host(hass, "other.test"))["result"]
     await hass.async_block_till_done()
@@ -94,6 +101,8 @@ async def test_reconfigure_multiple_boards(hass, board, aioclient_mock):
         == 255
     )
     assert hass.states.get(display).attributes["brightness"] == 153
+    assert hass.states.get(preset).state == "medium"
+    assert hass.states.get(entity_id(hass, other, "brightness_preset")).state == "full"
     form = await board.start_reconfigure_flow(hass)
     duplicate = await hass.config_entries.flow.async_configure(
         form["flow_id"], {"host": "other.test"}
@@ -107,6 +116,8 @@ async def test_reconfigure_multiple_boards(hass, board, aioclient_mock):
     await hass.async_block_till_done()
     assert result["reason"] == "reconfigure_successful"
     assert entity_id(hass, board, "display") == display
+    assert entity_id(hass, board, "brightness_preset") == preset
+    assert hass.states.get(preset).state == "off"
     assert hass.states.get(display).state == "off"
     assert hass.states.get(entity_id(hass, other, "display")).state == "on"
     assert await hass.config_entries.async_unload(board.entry_id)
@@ -123,12 +134,13 @@ async def test_recover_and_partial_settings(hass, board, aioclient_mock):
     aioclient_mock.clear_requests()
     aioclient_mock.get(BASE + "/", exc=TimeoutError)
     await board.runtime_data.async_refresh()
-    for key in ("display", "restart", "ambient_leds", "rotation_interval"):
+    for key in FIXED_KEYS:
         assert hass.states.get(entity_id(hass, board, key)).state == "unavailable"
     aioclient_mock.clear_requests()
     aioclient_mock.get(BASE + "/", text=page(100, "missing", unit="invalid"))
     await board.runtime_data.async_refresh()
     assert hass.states.get(entity_id(hass, board, "display")).state == "on"
+    assert hass.states.get(entity_id(hass, board, "brightness_preset")).state == "full"
     for key in ("ambient_leds", "rotation_interval"):
         assert hass.states.get(entity_id(hass, board, key)).state == "unavailable"
     aioclient_mock.clear_requests()

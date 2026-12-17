@@ -2,7 +2,7 @@
 
 **Research and architecture proposal · 2026-12-17 · Phases 1–2**
 
-The first release includes **Display**, **Ambient LEDs**, **Restart** and **Rotation interval** for each Art Matrix. Users can add individual **Plugin switches** under Configure. Setup and option changes preserve the existing rotation. Use stock firmware and local HTTP only.
+The first release includes **Display**, **Brightness preset**, **Ambient LEDs**, **Restart** and **Rotation interval** for each Art Matrix. Users can add individual **Plugin switches** under Configure. Setup and option changes preserve the existing rotation. Use stock firmware and local HTTP only.
 
 See [local verification and CI](docs/local-tests.md) for the implementation checks and their limits.
 
@@ -22,11 +22,12 @@ Four read-only GETs to a physical v1.0.0 device succeeded. The settings HTML pro
 
 ## 3. What belongs in Home Assistant?
 
-Use a Display `light` and an Ambient LEDs `switch` for scenes and automations. Put a stateless Restart `button` and a Rotation interval `number` under Configuration. Create these four entities by default. Start with no Plugin switches selected.
+Use the Display `light`, Brightness preset `select` and Ambient LEDs `switch` for everyday controls. Put a stateless Restart `button` and a Rotation interval `number` under Configuration. Create these five entities by default. Start with no Plugin switches selected.
 
 | Household need | First release |
 |---|---|
 | Dim the display at sunset or select a reading scene | Set an explicit brightness on the display light. Use HA scenes and automations for schedules. |
+| Pick a stock brightness level | Select Off (0%), Low (30%), Medium (60%) or Full (100%). The slider follows the selected level. |
 | Go to bed or leave home | Turn off the display by setting brightness to zero. The board stays powered and rotation continues. |
 | Return home | When the display is off, restore the last confirmed nonzero brightness. An explicit scene level takes priority. |
 | Watch a movie without rear lighting | Disable Ambient LEDs without changing the display brightness. The switch shows whether the effect is enabled. It can remain on while the display is dark. |
@@ -50,6 +51,7 @@ Use a Display `light` and an Ambient LEDs `switch` for scenes and automations. P
 - **Read path.** Inject [HA's shared aiohttp session](https://contributors.home-assistant.io/core/quality-scale/inject-websession/) into a typed, HA-independent client. Use a bounded standard-library HTML parser, five-second total timeout, no redirects and one request at a time per board. Use `GET /` for setup, polling and confirmation. Validate the device page and parse brightness, ambient enable and rotation timing separately. If an optional field is missing or invalid, mark only the affected control unavailable. Firmware metadata is optional.
 - **Synchronization.** Store a [DataUpdateCoordinator](https://contributors.home-assistant.io/core/integrations/fetching-data/) in typed `ConfigEntry.runtime_data`. Start with `local_polling` every 30 seconds while subscribed, subject to a rendering and latency check. One settings read covers all fixed controls. Add one shared inventory read per poll only when a plugin is selected. Read back changes immediately after a successful settings write. Restart requires no additional periodic polling.
 - **Display.** Use `POST /brightness?value=N`. Map HA 1–255 to 1–100% with rounding and a minimum of 1%. Reserve zero for off. For a plain turn-on, keep an existing nonzero level, otherwise use the last confirmed nonzero level from HA restore state or 30% (the stock Low preset) if unknown.
+- **Brightness preset.** Derive the [Select](https://contributors.home-assistant.io/core/entities/select/) from the exact confirmed device percentage. For other levels, insert `custom` in brightness order so next and previous reach the adjacent presets. Only the four stock options request changes. Reuse the Display write path and shared settings poll.
 - **Ambient LEDs.** Read `#ambient_leds[data-value]` as `True` or `False`. Send `POST /ambient_leds` with form data `value=true` or `value=false` and expect 200 with body `OK`. The rear LEDs follow panel colors and brightness. Never change the switch when the display turns off or on.
 - **Rotation interval.** Read `#delay_value` and the selected `#delay_unit`. Use a numeric input from 1 to 86,400 whole seconds. This is an HA input range. The stock form has no explicit maximum. Send only the duration via `POST /reorder` with form fields `delay_value` and `delay_unit`. This route preserves plugin order. After reboot the [firmware rounds the displayed duration down](https://github.com/pimoroni/artmatrix/blob/v1.0.0/firmware/main.py#L216-L224) to whole minutes or hours. HA can only report what the page exposes. Prefer exact multiples of the displayed unit.
 - **Plugin switches.** Fetch `GET /plugins.json` on opening the per-device Options Flow. Offer a multi-select of all installed plugins, including disabled ones. Use plugin IDs for registry identity and manifest names for labels. Saving changes only HA entities. A switch is on when installed and absent from `disabled`. Confirm installation before writing `POST /active?plugin=ID&state=true|false`, then refresh membership, including after a failed import. A missing plugin or inventory failure affects only the relevant switches. Enabling does not force immediate display. Offline filters can still exclude enabled plugins. Enable a replacement before disabling the last eligible plugin to avoid the QR screen.
@@ -72,7 +74,7 @@ Use a Display `light` and an Ambient LEDs `switch` for scenes and automations. P
 
 1. **Read path.** Pin dependencies for [both test environments](docs/distribution.md#compatibility-proposal). Write failing tests from sanitized fixtures for parsing, malformed responses, timeouts, retries and recovery. Implement the async client and coordinator.
 2. **Registration.** Test multiple devices, duplicates, reconfiguration, reload, unload, redaction and English/Traditional Chinese translations.
-3. **Controls.** Mock the four fixed entities and selected plugin switches per board. Verify that opting in or out never changes rotation. Test interval conversions, missing plugins and failed imports. Cover external edits, brightness restore and rounding, off during a slider burst, ambient independence, missing fields and redundant writes. Test restart after a pending save, duplicate presses, 409, timeout and recovery without replay. Assert that setup, polling and diagnostics never write. Limit traffic to the seven routes in section 4. Verify physical controls, reboot and polling impact only with separate permission.
+3. **Controls.** Mock the five fixed entities and selected plugin switches per board. Verify that opting in or out never changes rotation. Test interval conversions, missing plugins and failed imports. Cover external edits, slider and preset synchronization, brightness restore and rounding, off during a slider burst, ambient independence, missing fields and redundant writes. Test restart after a pending save, duplicate presses, 409, timeout and recovery without replay. Assert that setup, polling and diagnostics never write. Limit traffic to the seven routes in section 4. Verify physical controls, reboot and polling impact only with separate permission.
 4. **Distribution.** Run Ruff, type checks, pytest, Hassfest and HACS validation. Test clean installs and upgrades in a disposable HA instance. Obtain explicit approval before publishing or submitting anything.
 
 The [future MicroPython display plugin](docs/future-plugin.md) is independent. Begin with a small local snapshot and evaluate MQTT separately for event delivery.
