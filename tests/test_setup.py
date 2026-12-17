@@ -131,14 +131,19 @@ async def test_retry_setup(hass, entry, aioclient_mock):
 
 
 async def test_recover_and_partial_settings(hass, board, aioclient_mock):
+    restart = entity_id(hass, board, "restart")
+    assert hass.states.get(restart).state == "unknown"
     aioclient_mock.clear_requests()
     aioclient_mock.get(BASE + "/", exc=TimeoutError)
     await board.runtime_data.async_refresh()
     for key in FIXED_KEYS:
         assert hass.states.get(entity_id(hass, board, key)).state == "unavailable"
+    assert all(method == "GET" for method, *_ in aioclient_mock.mock_calls)
     aioclient_mock.clear_requests()
     aioclient_mock.get(BASE + "/", text=page(100, "missing", unit="invalid"))
     await board.runtime_data.async_refresh()
+    assert hass.states.get(restart).state == "unknown"
+    assert all(method == "GET" for method, *_ in aioclient_mock.mock_calls)
     assert hass.states.get(entity_id(hass, board, "display")).state == "on"
     assert hass.states.get(entity_id(hass, board, "brightness_preset")).state == "full"
     for key in ("ambient_leds", "rotation_interval"):
