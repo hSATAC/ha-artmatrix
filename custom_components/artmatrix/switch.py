@@ -3,6 +3,7 @@
 from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -62,6 +63,7 @@ class PluginSwitch(ArtMatrixEntity, SwitchEntity):
     """Report rotation membership, independent of the currently displayed frame."""
 
     _attr_translation_key = "plugin"
+    _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(self, entry: ArtMatrixEntry, key: str) -> None:
         super().__init__(entry, f"plugin_{key}")

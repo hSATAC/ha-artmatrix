@@ -22,7 +22,7 @@ Four read-only GETs to a physical v1.0.0 device succeeded. The settings HTML pro
 
 ## 3. What belongs in Home Assistant?
 
-Use the Display `light`, Brightness preset `select` and Ambient LEDs `switch` for everyday controls. Put a stateless Restart `button` and a Rotation interval `number` under Configuration. Create these five entities by default. Start with no Plugin switches selected.
+Use the Display `light`, Brightness preset `select` and Ambient LEDs `switch` for everyday controls. Put a stateless Restart `button` and a Rotation interval `number` under Configuration. Create these five entities by default. Place optional plugin switches under Configuration so [device and area actions](https://contributors.home-assistant.io/blog/2021/10/26/config-entity/#entity-categories) leave rotation membership intact. Start with no plugin switches selected.
 
 | Household need | First release |
 |---|---|

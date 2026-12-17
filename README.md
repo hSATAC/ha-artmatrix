@@ -21,9 +21,11 @@ Open the link above to review the repository and confirm installation in HACS or
 | Ambient LEDs | Enable the rear lighting effect independently of the panel brightness. |
 | Rotation interval | Set the time per plugin in whole seconds from 1 to 86,400. After a reboot the device page may round the displayed interval down to whole minutes or hours. |
 | Restart | Request a reboot. Check the board before retrying if the request times out. |
-| Plugin · *name* (optional) | Include or exclude an installed plugin from rotation. Look for the puzzle icons together under Controls. |
+| Plugin · *name* (optional) | Include or exclude an installed plugin from rotation. Look for the puzzle icons under Configuration. |
 
 Under **Settings → Devices & services → Pimoroni Art Matrix → Configure**, select the plugins that need switches. Start with none or choose a subset. Changing this selection only changes which switches Home Assistant creates. Turning a switch on or off changes the board's rotation. An enabled plugin may take time to appear. Keep at least one eligible plugin enabled to avoid the firmware's QR screen.
+
+To change rotation in an automation, target the individual plugin switches by entity ID. A `switch.turn_off` action targeting the device or area turns off Ambient LEDs and leaves the plugin selection intact.
 
 Install, order and configure plugins in the board's web interface. Stock firmware does not report the currently displayed plugin or provide an immediate selection command.
 

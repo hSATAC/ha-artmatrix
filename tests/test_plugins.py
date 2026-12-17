@@ -4,8 +4,11 @@ import json
 
 import pytest
 from custom_components.artmatrix.diagnostics import async_get_config_entry_diagnostics
+from homeassistant.const import EntityCategory
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from .fixtures import BASE, FIXED_KEYS, INVENTORY, call, entity_id, page
@@ -52,23 +55,23 @@ async def test_options_list(hass, board, aioclient_mock):
     assert aioclient_mock.call_count == 2
 
 
-async def test_plugin_labels_group_within_controls(hass, board, aioclient_mock):
+async def test_plugin_labels_group_in_configuration(hass, board, aioclient_mock):
     aioclient_mock.get(BASE + "/plugins.json", json=INVENTORY)
     await choose(hass, board, ["stars", "ocean", "3d_pipes"])
-    controls = [
-        item.original_name
-        for item in er.async_entries_for_config_entry(
-            er.async_get(hass), board.entry_id
-        )
-        if item.entity_category is None
-    ]
-    assert sorted(controls) == [
+    entries = er.async_entries_for_config_entry(er.async_get(hass), board.entry_id)
+    assert sorted(e.original_name for e in entries if e.entity_category is None) == [
         "Ambient LEDs",
         "Brightness preset",
         "Display",
+    ]
+    assert sorted(
+        e.original_name for e in entries if e.entity_category is EntityCategory.CONFIG
+    ) == [
         "Plugin · 3d_pipes",
         "Plugin · Ocean",
         "Plugin · Star Field",
+        "Restart",
+        "Rotation interval",
     ]
 
 
@@ -89,10 +92,36 @@ async def test_plugin_label_upgrade_preserves_ids_and_names(
     await choose(hass, board, ["ocean"])
     assert entity_id(hass, board, "plugin_ocean") == old.entity_id
     assert registry.async_get(old.entity_id).original_name == "Plugin · Ocean"
+    assert registry.async_get(old.entity_id).entity_category is EntityCategory.CONFIG
     registry.async_update_entity(old.entity_id, name="Waves")
     await choose(hass, board, ["ocean", "stars"])
     assert registry.async_get(old.entity_id).name == "Waves"
     assert all(method == "GET" for method, *_ in aioclient_mock.mock_calls)
+
+
+@pytest.mark.parametrize("target", ["device_id", "area_id"])
+async def test_bulk_switch_command_leaves_rotation_intact(
+    hass, selected, aioclient_mock, target
+):
+    ambient = entity_id(hass, selected, "ambient_leds")
+    device_id = er.async_get(hass).async_get(ambient).device_id
+    area = ar.async_get(hass).async_get_or_create("Office")
+    dr.async_get(hass).async_update_device(device_id, area_id=area.id)
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(BASE + "/ambient_leds", text="OK")
+    aioclient_mock.get(BASE + "/", text=page(60, False))
+    await hass.services.async_call(
+        "switch",
+        "turn_off",
+        {target: device_id if target == "device_id" else area.id},
+        blocking=True,
+    )
+    assert hass.states.get(ambient).state == "off"
+    assert plugin_states(hass, selected) == {"stars": "on", "ocean": "off"}
+    assert [(method, url.path) for method, url, *_ in aioclient_mock.mock_calls] == [
+        ("POST", "/ambient_leds"),
+        ("GET", "/"),
+    ]
 
 
 async def test_selection_is_local_and_cleans_registry(hass, selected, aioclient_mock):
