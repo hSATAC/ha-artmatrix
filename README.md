@@ -59,8 +59,8 @@ Automations can call `select.select_option` with one of the four keys above. To 
 
 Connect the Art Matrix to Wi-Fi and confirm that Home Assistant can reach its settings page. Choose one installation method.
 
-- **Marketplace (Home Assistant 2026.11 and newer)** — As an administrator, open **Settings → Marketplace → Add from link**. Connect GitHub if prompted. Enter `https://github.com/hSATAC/ha-artmatrix`, choose **Integration** if asked, then add and install the repository.
-- **Standalone HACS (Home Assistant 2026.10.4)** — Open **HACS → ⋮ → Custom repositories**. Add `https://github.com/hSATAC/ha-artmatrix` as an **Integration**, then find **Pimoroni Art Matrix** in HACS and download it.
+- **Marketplace (Home Assistant 2026.11 and newer)** — As an administrator, open **Settings → Marketplace** and search for **Pimoroni Art Matrix**. Open the result, select **Install** and confirm. If it isn't listed yet, select **Add from link**, enter `https://github.com/hSATAC/ha-artmatrix` and select **Add**. Connect GitHub if prompted. If asked to choose a type, select **Integration**, then select **Add** again. Open the repository and install it.
+- **Standalone HACS (Home Assistant 2026.10.4)** — Open **HACS** and search for **Pimoroni Art Matrix**. Open the result, select **Download** and confirm. If it isn't listed yet, go to **⋮ → Custom repositories** and add `https://github.com/hSATAC/ha-artmatrix` as an **Integration**. Search again and download it.
 - **Manual installation** — Download **Source code (zip)** from the [latest stable release](https://github.com/hSATAC/ha-artmatrix/releases/latest). Extract it and copy only the `custom_components/artmatrix` folder into `<config>/custom_components/`. Check that `<config>/custom_components/artmatrix/manifest.json` exists, then restart Home Assistant.
 
 ### Connect a display
